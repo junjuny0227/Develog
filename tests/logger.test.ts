@@ -191,7 +191,7 @@ describe('타임스탬프와 색', () => {
     createLoggerWith(runtime, { enabled: true, color: true }).namespace('API').log('x');
     const [format, style, message] = runtime.calls[0]?.args ?? [];
     expect(format).toBe('%c[develog:API]');
-    expect(style).toMatch(/^color: hsl\(/);
+    expect(style).toMatch(/^color: #fff; background: #[0-9a-f]{6};/);
     expect(message).toBe('x');
   });
 

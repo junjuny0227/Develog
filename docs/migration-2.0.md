@@ -55,6 +55,6 @@ switch, with the hostname guess kept only as the fallback. The reasons are in `d
   `false`. Pass `runtimeSwitch: false` to opt out.
 - **Labels**: `time`/`count` labels no longer include the timestamp, and a missing label is
   `default` per namespace instead of one counter shared by every logger.
-- **Colors**: namespaces are colored in browsers. Pass `color: false` for plain text.
+- **Colors**: in browsers the tag is drawn as a colored badge per namespace. Pass `color: false` for plain text.
 - **Packaging**: built with tsdown; `dist/index.js` (ESM) and `dist/index.cjs` (CommonJS) with
   source maps.

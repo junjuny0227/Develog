@@ -124,7 +124,7 @@ createLogger({ enabled: true, timestamp: 'iso' }); // [develog] 2026-12-01T00:05
 createLogger({ enabled: true, timestamp: (d) => d.toLocaleTimeString() });
 ```
 
-브라우저에서는 네임스페이스마다 이름으로 정해지는 고정 색을 입힙니다. `color: false`로 끕니다.
+브라우저에서는 태그를 배지로 그립니다. 네임스페이스 이름으로 정해지는 배경색 위에 흰 글씨를 얹고, 모든 배경색이 흰 글씨와 4.5:1 이상 대비를 가지므로 밝은·어두운 devtools 테마 어디서나 읽힙니다. `color: false`로 끕니다.
 
 `time`/`count` 계열의 라벨에는 타임스탬프가 들어가지 않으므로 `time('x')`와 `timeEnd('x')`가 항상
 짝이 맞습니다. 라벨을 생략하면 네임스페이스별 `default` 라벨을 씁니다.

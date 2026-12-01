@@ -125,8 +125,9 @@ createLogger({ enabled: true, timestamp: 'iso' }); // [develog] 2026-12-01T00:05
 createLogger({ enabled: true, timestamp: (d) => d.toLocaleTimeString() });
 ```
 
-In a browser each namespace gets a stable color derived from its name. Turn it off with
-`color: false`.
+In a browser the tag is drawn as a badge: white text on a color picked from the namespace name.
+Every badge color keeps at least 4.5:1 contrast with its white text, so tags stay readable in light
+and dark devtools themes. Turn it off with `color: false`.
 
 Labels of the `time` and `count` families never include a timestamp, so `time('x')` and
 `timeEnd('x')` always pair up. Without a label they use a per-namespace `default` label.

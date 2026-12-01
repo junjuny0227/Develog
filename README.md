@@ -8,7 +8,7 @@ A tiny browser logger for development. It keeps the devtools call site, filters 
 level, stays silent in production, and can be switched on from the address bar when you need it.
 
 - **Call sites preserved**: devtools links each line to your code, not to the logger.
-- **Namespaces**: `[develog:API:User]` tags with a stable color per namespace.
+- **Namespaces**: `[develog:API:User]` tags drawn as a colored badge per namespace, readable in light and dark devtools.
 - **Filters**: `debug`-style patterns (`API:*,-API:Noisy`) and a level threshold.
 - **Runtime switch**: `?develog=API:*` or `localStorage.develog` turns logging on in any build.
 - **Zero dependencies**, ESM and CommonJS, full TypeScript types.

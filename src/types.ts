@@ -40,7 +40,7 @@ export interface LoggerOptions {
   prefix?: string;
   /** 타임스탬프. `true`는 `'time'`과 같다. @default false */
   timestamp?: boolean | TimestampFormat;
-  /** `%c`로 네임스페이스별 색을 입힐지 여부. @default 브라우저(document 존재)면 true */
+  /** `%c`로 태그를 네임스페이스별 색 배지로 그릴지 여부. @default 브라우저(document 존재)면 true */
   color?: boolean;
   /**
    * 런타임 스위치 키. URL `?<key>=` > `localStorage[<key>]`(브라우저), `process.env[<KEY>]`(그 외)를 읽고,
