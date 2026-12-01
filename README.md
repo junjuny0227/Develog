@@ -36,6 +36,7 @@ Need it on in a deployed build? Open the page with `?develog=API:*` or run
 
 ## Documentation
 
+- [Introduction and live demo](https://junjuny0227.github.io/Develog/)
 - [English](./docs/README.en.md)
 - [한국어](./docs/README.ko.md)
 - [Migrating from 1.x](./docs/migration-2.0.md)

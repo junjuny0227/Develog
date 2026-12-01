@@ -8,7 +8,8 @@ Instructions for coding agents working in this repository. Claude Code reads thi
 ## What this repo is
 
 develog is a single-package library: a development-only browser logger published to npm as
-`develog`. Source in `src/`, tests in `tests/`, a Vite playground in `example/`. The 2.0 design
+`develog`. Source in `src/`, tests in `tests/`, and the introduction page in `site/` (a Vite page
+deployed to https://junjuny0227.github.io/Develog/ that runs the real logger). The 2.0 design
 and the reasons behind it are in `docs/rfc-2.0.md`; user-facing changes from 1.x are in
 `docs/migration-2.0.md`; the release flow is in `docs/releasing.md`.
 
@@ -23,12 +24,12 @@ own version switching picks it up).
 | `pnpm check`                                | format:check → build → lint → check-types → test, stops on failure | verified (exit 0, 2026-12-01)             |
 | `pnpm format` / `pnpm format:check`         | oxfmt write / check (also formats Markdown, JSON, YAML, HTML)      | verified (exit 0, 2026-12-01)             |
 | `pnpm lint` / `pnpm lint:fix`               | oxlint with type-aware rules (oxlint-tsgolint), warnings fail      | verified (exit 0, 2026-12-01)             |
-| `pnpm check-types`                          | `tsc` (TypeScript 7) over `src`, `tests`, `example`, configs       | verified (exit 0, 2026-12-01)             |
+| `pnpm check-types`                          | `tsc` (TypeScript 7) over `src`, `tests`, `site/src`, configs      | verified (exit 0, 2026-12-01)             |
 | `pnpm build`                                | tsdown → `dist/` (esm + cjs + d.ts + maps); runs publint and attw  | verified (exit 0, 2026-12-01)             |
 | `pnpm test` / `pnpm exec vitest run <file>` | Vitest in the Node environment                                     | verified (exit 0, 2026-12-01)             |
 | `node --test scripts/`                      | Tests for the release version check                                | verified (exit 0, 2026-12-01)             |
-| `pnpm example`                              | Playground on Vite (imports `src/` directly)                       | verified (served, 2026-12-01)             |
-| `pnpm example:build`                        | Production build of the playground into `.example-dist/`           | verified (exit 0, 2026-12-01)             |
+| `pnpm site`                                 | Introduction page on Vite, served under `/Develog/`                | verified (served, 2026-12-01)             |
+| `pnpm site:build`                           | Production build of the page into `site/dist/` with source maps    | verified (exit 0, 2026-12-01)             |
 | `pnpm changeset`                            | Add a release note for npm-visible changes                         | unverified (interactive)                  |
 | `pnpm changeset status`                     | Show the pending version bump                                      | verified (exit 0, 2026-12-01)             |
 | `pnpm release:check v<version>`             | Check `package.json` is at the tag's version                       | verified (exit 1 on mismatch, 2026-12-01) |
@@ -51,23 +52,29 @@ own version switching picks it up).
 - **Public surface is exactly `createLogger`, `develog`, `detectEnvironment`, and the types in
   `src/types.ts`.** `tests/index.test.ts` pins the runtime exports. `createLoggerWith` and
   everything in `runtime.ts` are internal.
+- **The site imports `src/` directly, including the internal `createLoggerWith`.** The demo
+  panel is a `Runtime` whose console draws into the page, so it shows the library's real output.
+  Changing `Runtime` or `createLoggerWith` means updating `site/src/console-panel.ts` and
+  `site/src/main.ts`; `pnpm check-types` covers both.
 - **Outside a browser, do not touch `localStorage`.** Node 25+ prints an ExperimentalWarning on
   access, which would leak into SSR users' logs. `defaultRuntime` reads only `process.env` there.
 
 ## Generated and copied files
 
-| File             | Source              | Regenerate               | Gate                            |
-| ---------------- | ------------------- | ------------------------ | ------------------------------- |
-| `dist/`          | `src/`              | `pnpm build`             | publint + attw inside the build |
-| `CHANGELOG.md`   | `.changeset/*.md`   | `pnpm changeset:version` | release PR review               |
-| `pnpm-lock.yaml` | `package.json`      | `pnpm install`           | CI `--frozen-lockfile`          |
-| `.example-dist/` | `example/` + `src/` | `pnpm example:build`     | not committed (`.gitignore`)    |
+| File             | Source            | Regenerate               | Gate                            |
+| ---------------- | ----------------- | ------------------------ | ------------------------------- |
+| `dist/`          | `src/`            | `pnpm build`             | publint + attw inside the build |
+| `CHANGELOG.md`   | `.changeset/*.md` | `pnpm changeset:version` | release PR review               |
+| `pnpm-lock.yaml` | `package.json`    | `pnpm install`           | CI `--frozen-lockfile`          |
+| `site/dist/`     | `site/` + `src/`  | `pnpm site:build`        | CI build step; Pages deploy     |
 
 ## Gates
 
 CI (`.github/workflows/ci.yml`, Node 22 and 24) runs format:check, build, lint, check-types, test,
-and `node --test scripts/`. `release.yml` reruns the same gate on a `v*` tag before drafting a
-release; `publish.yml` publishes only when a person publishes that draft.
+`node --test scripts/`, and the site build. `release.yml` reruns the same gate on a `v*` tag before
+drafting a release; `publish.yml` publishes only when a person publishes that draft.
+`pages.yml` builds `site/` and deploys it to GitHub Pages on pushes to `main` that touch the site,
+`src/`, or dependencies. It needs **Settings → Pages → Source: GitHub Actions** once.
 
 ## Pitfalls
 
@@ -81,9 +88,13 @@ release; `publish.yml` publishes only when a person publishes that draft.
   Do not add Node types to library code; it is a browser library.
 - **Vite's dev client wraps `console.warn` and `console.error`.** A CDP probe of the dev server
   shows `/@vite/client` as the top frame for those two; the next frame is the caller. Check call
-  sites on `pnpm example:build` output when the dev client gets in the way.
+  sites on `pnpm site:build` output when the dev client gets in the way.
+- **The Pages base path is `/Develog/`, capitalized like the repository.** A lowercase base
+  breaks every asset URL on GitHub Pages. The `site` and `site:build` scripts pass `--base`.
+- **The site build needs source maps.** The page promises that devtools links lines to
+  `main.ts`; without `--sourcemap` the deployed bundle shows `index-<hash>.js` instead.
 - **oxfmt formats Markdown and HTML too.** Run `pnpm format` after editing docs or
-  `example/index.html`, or `format:check` fails in CI.
+  `site/index.html`, or `format:check` fails in CI.
 
 ## Conventions
 
