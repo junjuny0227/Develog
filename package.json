@@ -53,7 +53,8 @@
     "changeset:version": "changeset version && pnpm format",
     "release:check": "node scripts/check-release-version.mjs",
     "site": "vite site --base /Develog/",
-    "site:build": "vite build site --base /Develog/ --sourcemap"
+    "site:build": "vite build site --base /Develog/ --sourcemap",
+    "test:scripts": "node --test 'scripts/**/*.test.mjs'"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "0.18.5",

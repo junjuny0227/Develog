@@ -27,7 +27,7 @@ own version switching picks it up).
 | `pnpm check-types`                          | `tsc` (TypeScript 7) over `src`, `tests`, `site/src`, configs      | verified (exit 0, 2026-12-01)             |
 | `pnpm build`                                | tsdown → `dist/` (esm + cjs + d.ts + maps); runs publint and attw  | verified (exit 0, 2026-12-01)             |
 | `pnpm test` / `pnpm exec vitest run <file>` | Vitest in the Node environment                                     | verified (exit 0, 2026-12-01)             |
-| `node --test scripts/`                      | Tests for the release version check                                | verified (exit 0, 2026-12-01)             |
+| `pnpm test:scripts`                         | `node:test` for the release version check (Node 22, 24, 26)        | verified (exit 0, 2026-12-01)             |
 | `pnpm site`                                 | Introduction page on Vite, served under `/Develog/`                | verified (served, 2026-12-01)             |
 | `pnpm site:build`                           | Production build of the page into `site/dist/` with source maps    | verified (exit 0, 2026-12-01)             |
 | `pnpm changeset`                            | Add a release note for npm-visible changes                         | unverified (interactive)                  |
@@ -71,7 +71,7 @@ own version switching picks it up).
 ## Gates
 
 CI (`.github/workflows/ci.yml`, Node 22 and 24) runs format:check, build, lint, check-types, test,
-`node --test scripts/`, and the site build. `release.yml` reruns the same gate on a `v*` tag before
+`pnpm test:scripts`, and the site build. `release.yml` reruns the same gate on a `v*` tag before
 drafting a release; `publish.yml` publishes only when a person publishes that draft.
 `pages.yml` builds `site/` and deploys it to GitHub Pages on pushes to `main` that touch the site,
 `src/`, or dependencies. It needs **Settings → Pages → Source: GitHub Actions** once.
@@ -82,6 +82,9 @@ drafting a release; `publish.yml` publishes only when a person publishes that dr
   the last day makes pnpm write dozens of `minimumReleaseAgeExclude` entries into
   `pnpm-workspace.yaml`, and a later install rejects the lockfile. Pick a version past the cutoff
   instead of growing the exclude list.
+- **`node --test <directory>` only works on Node 26.** Node 22 and 24 fail with `Cannot find
+  module .../scripts`, which broke the first CI run. `pnpm test:scripts` passes a quoted glob,
+  which `node:test` expands itself on every supported version.
 - **TypeScript targets the ES2022 lib.** oxlint bans mutating `sort()` and `toSorted` is not in the
   lib; compare order-independent results as `Set`s.
 - **There is no `@types/node`.** `src/runtime.ts` declares the minimal `process` shape it reads.

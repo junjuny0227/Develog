@@ -56,7 +56,7 @@ jobs:
         run: pnpm test
 
       - name: Test release scripts
-        run: node --test scripts/
+        run: pnpm test:scripts
 
       - name: Build site
         run: pnpm site:build

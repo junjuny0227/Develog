@@ -2,7 +2,7 @@ import { defineConfig, type ViteUserConfig } from 'vitest/config';
 
 const config: ViteUserConfig = defineConfig({
   test: {
-    // scripts/*.test.mjs는 node:test로 돈다 (`node --test scripts/`).
+    // scripts/*.test.mjs는 node:test로 돈다 (`pnpm test:scripts`).
     include: ['tests/**/*.test.ts'],
     environment: 'node',
     restoreMocks: true,
