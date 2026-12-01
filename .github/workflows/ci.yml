@@ -2,40 +2,61 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+  # release.yml runs the same gate before drafting a release.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  quality-gate:
+    name: Quality gate (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      # pnpm version comes from the `packageManager` field in package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v7
         with:
-          node-version: 20.x
-          cache: 'pnpm'
+          node-version: ${{ matrix.node }}
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint check
-        run: pnpm run lint
+      - name: Check formatting
+        run: pnpm format:check
+
+      # tsdown runs publint and attw, so a broken package layout fails here.
+      - name: Build
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Type check
-        run: pnpm run type-check
+        run: pnpm check-types
 
-      - name: Format check
-        run: pnpm run format:check
-
-      - name: Run tests
+      - name: Test
         run: pnpm test
 
-      - name: Build
-        run: pnpm run build
+      - name: Test release scripts
+        run: pnpm test:scripts
+
+      - name: Build site
+        run: pnpm site:build

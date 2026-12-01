@@ -1,14 +1,12 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type ViteUserConfig } from 'vitest/config';
 
-export default defineConfig({
+const config: ViteUserConfig = defineConfig({
   test: {
-    globals: true,
-    environment: 'happy-dom',
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/**', 'dist/**', 'example/**', '**/*.config.ts', '**/*.d.ts'],
-    },
-    include: ['src/**/*.{test,spec}.ts'],
+    // scripts/*.test.mjs는 node:test로 돈다 (`pnpm test:scripts`).
+    include: ['tests/**/*.test.ts'],
+    environment: 'node',
+    restoreMocks: true,
   },
 });
+
+export default config;

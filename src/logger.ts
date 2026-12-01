@@ -1,302 +1,165 @@
 import { detectEnvironment } from './environment';
-import type { Environment, LoggerOptions, LogLevel, TimestampFormat } from './types';
-import { formatTimestamp } from './utils';
+import { createFilter } from './filter';
+import { formatTimestamp, namespaceColor, prefixArgs, tagOf } from './format';
+import type { Runtime } from './runtime';
+import type { LogLevel, LogMethod, Logger, LoggerOptions, TimestampFormat } from './types';
 
-/**
- * develog - 브라우저 환경 기반 로거
- */
-export class Develog {
-  private readonly environment: Environment;
-  private readonly enabledEnvironments: Set<Environment>;
-  private readonly prefix: string;
-  private readonly staticLogPrefix: string;
-  private readonly isEnabled: boolean;
-  private readonly showTimestamp: boolean;
-  private readonly timestampFormat: TimestampFormat;
-  private readonly namespaces: Map<string, Develog>;
-  private readonly namespaceName?: string;
-  private readonly namespaceFilter?: string[];
-  private readonly namespaceFilterSet?: Set<string>;
-  private readonly namespaceWildcardPrefixes: string[];
+type OutputLevel = Exclude<LogLevel, 'silent'>;
+type BoundMethod =
+  | 'log'
+  | 'info'
+  | 'warn'
+  | 'error'
+  | 'debug'
+  | 'trace'
+  | 'group'
+  | 'groupCollapsed';
+type LabelMethod = 'time' | 'timeLog' | 'timeEnd' | 'count' | 'countReset';
 
-  constructor(options: LoggerOptions = {}) {
-    const {
-      enabledEnvironments = ['local', 'dev', 'stage'],
-      customHostnamePatterns,
-      prefix = '[develog]',
-      forceEnvironment,
-      showTimestamp = false,
-      timestampFormat = 'time',
-      enabledNamespaces,
-      _namespaceName,
-    } = options;
+const LEVEL_RANK: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3, silent: 4 };
+const ENABLED_ENVIRONMENTS = new Set(['local', 'dev', 'stage']);
+const noop = (): void => {};
 
-    // 환경 감지
-    this.environment = forceEnvironment || detectEnvironment(customHostnamePatterns);
-    this.enabledEnvironments = new Set(enabledEnvironments);
-    this.prefix = prefix;
-    this.showTimestamp = showTimestamp;
-    this.timestampFormat = timestampFormat;
-    this.namespaces = new Map();
-    this.namespaceName = _namespaceName;
-    this.namespaceFilter = enabledNamespaces;
-    this.namespaceFilterSet = enabledNamespaces ? new Set(enabledNamespaces) : undefined;
-    this.namespaceWildcardPrefixes = enabledNamespaces
-      ? enabledNamespaces
-          .filter((pattern) => pattern.endsWith(':*'))
-          .map((pattern) => pattern.slice(0, -2))
-      : [];
-    this.staticLogPrefix = this.namespaceName
-      ? `${this.prefix}:${this.namespaceName}`
-      : this.prefix;
-
-    // 환경 기반 활성화 체크
-    const envEnabled = this.enabledEnvironments.has(this.environment);
-
-    // 네임스페이스 필터링 체크
-    const namespaceEnabled = this.isNamespaceEnabled();
-
-    this.isEnabled = envEnabled && namespaceEnabled;
-  }
-
-  /**
-   * 현재 감지된 환경을 반환
-   */
-  getEnvironment(): Environment {
-    return this.environment;
-  }
-
-  /**
-   * 로깅이 활성화되어 있는지 확인
-   */
-  isLoggingEnabled(): boolean {
-    return this.isEnabled;
-  }
-
-  /**
-   * 네임스페이스별 로거 인스턴스 생성
-   * @param name - 네임스페이스 이름
-   * @returns 네임스페이스 로거 인스턴스
-   */
-  namespace(name: string): Develog {
-    // 이미 생성된 네임스페이스가 있으면 재사용
-    const existingLogger = this.namespaces.get(name);
-    if (existingLogger) {
-      return existingLogger;
-    }
-
-    // 계층 구조 지원: 부모 네임스페이스가 있으면 연결
-    const fullNamespace = this.namespaceName ? `${this.namespaceName}:${name}` : name;
-
-    // 새로운 네임스페이스 로거 생성
-    const namespacedLogger = new Develog({
-      enabledEnvironments: Array.from(this.enabledEnvironments),
-      prefix: this.prefix,
-      forceEnvironment: this.environment,
-      showTimestamp: this.showTimestamp,
-      timestampFormat: this.timestampFormat,
-      enabledNamespaces: this.namespaceFilter,
-      _namespaceName: fullNamespace,
-    });
-
-    this.namespaces.set(name, namespacedLogger);
-    return namespacedLogger;
-  }
-
-  /**
-   * 현재 네임스페이스가 활성화되어 있는지 확인
-   */
-  private isNamespaceEnabled(): boolean {
-    // 네임스페이스 필터가 없으면 모두 활성화
-    if (!this.namespaceFilterSet || this.namespaceFilterSet.size === 0) {
-      return true;
-    }
-
-    // 네임스페이스가 없는 루트 로거는 항상 활성화
-    if (!this.namespaceName) {
-      return true;
-    }
-
-    // '*'는 모든 네임스페이스 활성화
-    if (this.namespaceFilterSet.has('*')) {
-      return true;
-    }
-
-    // 정확한 매칭 확인
-    if (this.namespaceFilterSet.has(this.namespaceName)) {
-      return true;
-    }
-
-    // 와일드카드 패턴 매칭
-    for (const prefix of this.namespaceWildcardPrefixes) {
-      if (this.namespaceName === prefix || this.namespaceName.startsWith(`${prefix}:`)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
-   * 로그 출력 앞에 붙을 prefix 생성
-   */
-  private getLogPrefix(): string {
-    let prefix = this.staticLogPrefix;
-
-    // 타임스탬프 추가
-    if (this.showTimestamp) {
-      const timestamp = formatTimestamp(this.timestampFormat);
-      prefix = `${prefix} [${timestamp}]`;
-    }
-
-    return prefix;
-  }
-
-  /**
-   * 일반 로그 출력
-   */
-  log(...args: unknown[]): void {
-    this.logWithLevel('log', ...args);
-  }
-
-  /**
-   * 정보 로그 출력
-   */
-  info(...args: unknown[]): void {
-    this.logWithLevel('info', ...args);
-  }
-
-  /**
-   * 경고 로그 출력
-   */
-  warn(...args: unknown[]): void {
-    this.logWithLevel('warn', ...args);
-  }
-
-  /**
-   * 에러 로그 출력
-   */
-  error(...args: unknown[]): void {
-    this.logWithLevel('error', ...args);
-  }
-
-  /**
-   * 디버그 로그 출력
-   */
-  debug(...args: unknown[]): void {
-    this.logWithLevel('debug', ...args);
-  }
-
-  /**
-   * 그룹 시작
-   */
-  group(label?: string): void {
-    if (!this.isEnabled) return;
-    if (label) {
-      console.group(this.formatMessage(label));
-    } else {
-      console.group();
-    }
-  }
-
-  /**
-   * 그룹 시작 (접혀있는 상태)
-   */
-  groupCollapsed(label?: string): void {
-    if (!this.isEnabled) return;
-    if (label) {
-      console.groupCollapsed(this.formatMessage(label));
-    } else {
-      console.groupCollapsed();
-    }
-  }
-
-  /**
-   * 그룹 종료
-   */
-  groupEnd(): void {
-    if (!this.isEnabled) return;
-    console.groupEnd();
-  }
-
-  /**
-   * 테이블 형태로 출력
-   */
-  table(data: unknown): void {
-    if (!this.isEnabled) return;
-    console.log(this.getLogPrefix());
-    console.table(data);
-  }
-
-  /**
-   * 시간 측정 시작
-   */
-  time(label: string): void {
-    if (!this.isEnabled) return;
-    console.time(this.formatMessage(label));
-  }
-
-  /**
-   * 시간 측정 종료 및 출력
-   */
-  timeEnd(label: string): void {
-    if (!this.isEnabled) return;
-    console.timeEnd(this.formatMessage(label));
-  }
-
-  /**
-   * 실행 횟수 카운트
-   */
-  count(label?: string): void {
-    if (!this.isEnabled) return;
-    if (label) {
-      console.count(this.formatMessage(label));
-    } else {
-      console.count(this.prefix);
-    }
-  }
-
-  /**
-   * 카운트 초기화
-   */
-  countReset(label?: string): void {
-    if (!this.isEnabled) return;
-    if (label) {
-      console.countReset(this.formatMessage(label));
-    } else {
-      console.countReset(this.prefix);
-    }
-  }
-
-  /**
-   * 콘솔 지우기
-   */
-  clear(): void {
-    if (!this.isEnabled) return;
-    console.clear();
-  }
-
-  /**
-   * 레벨에 따른 로그 출력
-   */
-  private logWithLevel(level: LogLevel, ...args: unknown[]): void {
-    if (!this.isEnabled) return;
-
-    const consoleMethod = console[level] || console.log;
-    const logPrefix = this.getLogPrefix();
-    consoleMethod(logPrefix, ...args);
-  }
-
-  /**
-   * 메시지에 prefix 추가
-   */
-  private formatMessage(message: string): string {
-    const logPrefix = this.getLogPrefix();
-    return `${logPrefix} ${message}`;
-  }
+/** 루트와 모든 자식이 공유하는, 생성 시 한 번 결정되는 설정 */
+interface Settings {
+  readonly runtime: Runtime;
+  readonly active: boolean;
+  readonly matches: (name: string) => boolean;
+  readonly minRank: number;
+  readonly prefix: string;
+  readonly timestamp: TimestampFormat | undefined;
+  readonly color: boolean;
 }
 
 /**
- * 기본 인스턴스 생성 및 export
+ * Runtime을 주입받아 로거를 만든다. 공개 API는 `createLogger`이고, 이 함수는 테스트용 진입점이다.
  */
-export const develog = /* @__PURE__ */ new Develog();
+export function createLoggerWith(runtime: Runtime, options: LoggerOptions = {}): Logger {
+  const isBrowser = runtime.browserHostname !== undefined;
+  const switchKey = options.runtimeSwitch ?? 'develog';
+  const switchValue = switchKey === false ? undefined : runtime.readSwitch(switchKey);
+  const timestamp = options.timestamp === true ? 'time' : options.timestamp || undefined;
+
+  return new DevelogLogger(
+    {
+      runtime,
+      active: switchValue !== undefined || resolveEnabled(options.enabled, runtime.browserHostname),
+      matches: createFilter(switchValue ?? options.filter),
+      minRank: LEVEL_RANK[options.level ?? 'debug'],
+      prefix: options.prefix ?? 'develog',
+      timestamp,
+      color: options.color ?? isBrowser,
+    },
+    '',
+  );
+}
+
+function resolveEnabled(
+  enabled: LoggerOptions['enabled'],
+  browserHostname: string | undefined,
+): boolean {
+  if (typeof enabled === 'function') return enabled();
+  if (enabled !== undefined) return enabled;
+  // 브라우저 밖에서 hostname 추측은 의미가 없고, 사용자 테스트 출력만 어지럽힌다.
+  if (browserHostname === undefined) return false;
+  return ENABLED_ENVIRONMENTS.has(detectEnvironment(browserHostname));
+}
+
+class DevelogLogger implements Logger {
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly #settings: Settings;
+  readonly #console: Runtime['console'];
+  readonly #tag: string;
+  readonly #color: string | undefined;
+  readonly #children = new Map<string, DevelogLogger>();
+
+  constructor(settings: Settings, name: string) {
+    this.#settings = settings;
+    this.#console = settings.runtime.console;
+    this.name = name;
+    this.#tag = tagOf(settings.prefix, name);
+    this.#color = settings.color ? namespaceColor(name || settings.prefix) : undefined;
+    this.enabled =
+      settings.active &&
+      settings.minRank < LEVEL_RANK.silent &&
+      (name === '' || settings.matches(name));
+  }
+
+  namespace(name: string): Logger {
+    let child = this.#children.get(name);
+    if (!child) {
+      child = new DevelogLogger(this.#settings, this.name ? `${this.name}:${name}` : name);
+      this.#children.set(name, child);
+    }
+    return child;
+  }
+
+  // 출력 메서드는 getter가 console 메서드에 prefix를 bind해서 돌려준다.
+  // 호출 스택에 라이브러리 함수가 끼지 않으므로 devtools가 사용자 코드의 위치를 보여준다.
+  get log(): LogMethod {
+    return this.#bind('log', 'info');
+  }
+  get info(): LogMethod {
+    return this.#bind('info', 'info');
+  }
+  get warn(): LogMethod {
+    return this.#bind('warn', 'warn');
+  }
+  get error(): LogMethod {
+    return this.#bind('error', 'error');
+  }
+  get debug(): LogMethod {
+    return this.#bind('debug', 'debug');
+  }
+  get trace(): LogMethod {
+    return this.#bind('trace', 'debug');
+  }
+  get group(): LogMethod {
+    return this.#bind('group', 'info');
+  }
+  get groupCollapsed(): LogMethod {
+    return this.#bind('groupCollapsed', 'info');
+  }
+  get groupEnd(): () => void {
+    return this.#allows('info') ? this.#console.groupEnd.bind(this.#console) : noop;
+  }
+
+  // 아래 메서드는 인자 위치 때문에 bind할 수 없어 함수로 감싼다. 구조 분해해도 동작하도록 화살표 함수다.
+  readonly table = (data: unknown, columns?: readonly string[]): void => {
+    if (!this.#allows('info')) return;
+    this.#console.log(...this.#prefix());
+    if (columns) this.#console.table(data, [...columns]);
+    else this.#console.table(data);
+  };
+  readonly time = (label?: string): void => this.#labelled('time', label);
+  readonly timeEnd = (label?: string): void => this.#labelled('timeEnd', label);
+  readonly count = (label?: string): void => this.#labelled('count', label);
+  readonly countReset = (label?: string): void => this.#labelled('countReset', label);
+  readonly timeLog = (label?: string, ...data: unknown[]): void =>
+    this.#labelled('timeLog', label, data);
+  readonly assert = (condition: unknown, ...data: unknown[]): void => {
+    if (this.#allows('error')) this.#console.assert(Boolean(condition), ...this.#prefix(), ...data);
+  };
+
+  #allows(level: OutputLevel): boolean {
+    return this.enabled && LEVEL_RANK[level] >= this.#settings.minRank;
+  }
+
+  #bind(method: BoundMethod, level: OutputLevel): LogMethod {
+    return this.#allows(level)
+      ? this.#console[method].bind(this.#console, ...this.#prefix())
+      : noop;
+  }
+
+  // 라벨 메서드는 시작과 끝의 키가 같아야 하므로 타임스탬프·색 없는 고정 키를 쓴다.
+  #labelled(method: LabelMethod, label = 'default', data: unknown[] = []): void {
+    if (this.#allows('info')) this.#console[method](`${this.#tag} ${label}`, ...data);
+  }
+
+  #prefix(): string[] {
+    const { timestamp, runtime } = this.#settings;
+    const stamp = timestamp ? formatTimestamp(runtime.now(), timestamp) : undefined;
+    return prefixArgs(this.#tag, stamp, this.#color);
+  }
+}

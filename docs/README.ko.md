@@ -1,552 +1,177 @@
 # develog
 
-[![npm downloads](https://img.shields.io/npm/dt/develog.svg)](https://www.npmjs.com/package/develog)
-[![GitHub repo size](https://img.shields.io/github/repo-size/junjuny0227/develog.svg)](https://github.com/junjuny0227/develog)
-[![npm version](https://img.shields.io/npm/v/develog.svg)](https://www.npmjs.com/package/develog)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-
-> 개발/로컬 환경에서만 동작하는 경량 프론트엔드 로거
-
-`develog`는 브라우저의 hostname을 기반으로 자동으로 환경을 감지하여, 개발 환경에서만 로그를 출력하는 스마트한 로깅 라이브러리입니다. 프로덕션 환경에서는 자동으로 비활성화되어 불필요한 로그 출력을 방지합니다.
-
-## 주요 기능
-
-- **자동 환경 감지**: hostname 패턴 기반 환경 자동 감지 (local/dev/stage/production)
-- **선택적 활성화**: 특정 환경에서만 로그 출력
-- **네임스페이스**: 모듈별 로그 분리 및 필터링
-- **타임스탬프**: 4가지 포맷 지원 (time/datetime/iso/ms)
-- **커스텀 설정**: hostname 패턴, prefix 등 커스터마이징 가능
-- **완벽한 타입 지원**: TypeScript로 작성되어 타입 안전성 보장
-- **경량**: 프로덕션 의존성 제로
-- **브라우저 네이티브**: 표준 console API 래핑
+개발할 때만 쓰는 작은 브라우저 로거입니다. devtools의 호출 위치를 그대로 보여주고, 네임스페이스와
+레벨로 걸러내며, 프로덕션에서는 조용합니다. 필요하면 배포된 화면에서도 주소창으로 켤 수 있습니다.
 
 ## 설치
 
-```bash
-# npm
-npm install develog
-
-# yarn
-yarn add develog
-
-# pnpm
+```sh
 pnpm add develog
 ```
 
+Node.js에서 쓰려면 22.18 이상이 필요합니다. 브라우저 번들에는 제약이 없습니다.
+
 ## 빠른 시작
 
-### 기본 사용법
+```ts
+import { createLogger } from 'develog';
 
-```typescript
+// 번들러가 아는 값을 넘기는 것을 권장합니다 (Vite: import.meta.env.DEV)
+export const logger = createLogger({ enabled: import.meta.env.DEV });
+
+logger.log('앱 시작'); // [develog] 앱 시작
+
+const api = logger.namespace('API');
+api.info('GET /users', response); // [develog:API] GET /users {...}
+api.namespace('Auth').warn('토큰 만료 임박'); // [develog:API:Auth] 토큰 만료 임박
+```
+
+설정 없이 바로 쓰고 싶으면 기본 인스턴스 `develog`를 가져오면 됩니다. 이 경우 활성 여부는
+hostname으로 추측합니다([활성 여부](#활성-여부) 참고).
+
+```ts
 import { develog } from 'develog';
 
-// 기본 로깅
-develog.log('일반 로그');
-develog.info('정보 메시지');
-develog.warn('경고 메시지');
-develog.error('에러 메시지');
-develog.debug('디버그 정보');
-
-// 여러 인자 전달
-develog.log('사용자 로그인:', { userId: 123, role: 'admin' });
+develog.log('hello');
 ```
 
-### 커스텀 인스턴스 생성
+## 호출 위치
 
-```typescript
-import { Develog } from 'develog';
+1.x는 console 호출을 함수로 감쌌기 때문에 devtools 오른쪽의 위치가 항상 라이브러리 파일이었습니다.
+2.0의 출력 메서드는 `console.log.bind(console, prefix)`를 돌려주므로 위치가 내 코드를 가리킵니다.
 
-const logger = new Develog({
-  prefix: '[MyApp]',
-  enabledEnvironments: ['local', 'dev'],
-  showTimestamp: true,
-  timestampFormat: 'time',
-});
+호출 위치가 보존되는 메서드: `log`, `info`, `warn`, `error`, `debug`, `trace`, `group`,
+`groupCollapsed`, `groupEnd`.
 
-logger.info('커스텀 로거 사용');
-// 출력: [MyApp] [15:30:45] 커스텀 로거 사용
+`table`, `time`, `timeLog`, `timeEnd`, `count`, `countReset`, `assert`는 인자 순서 때문에 bind할
+수 없어 함수로 감쌉니다. 이 메서드들의 위치는 라이브러리 파일로 표시됩니다.
+
+## 활성 여부
+
+로거를 만들 때 한 번 결정합니다. 우선순위는 다음과 같습니다.
+
+1. **런타임 스위치**: 값이 있으면 켜고, 그 값을 필터로 씁니다.
+2. **`enabled` 옵션**: `boolean` 또는 `() => boolean`
+3. **hostname 추측**: 브라우저에서 hostname이 `local`/`dev`/`stage`면 켭니다. 브라우저 밖에서는
+   끕니다(테스트 출력을 어지럽히지 않도록).
+
+| 환경       | hostname 예                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| local      | `localhost`, `*.localhost`, `*.local`, `127.x.x.x`, `::1`, 사설 IP(`10.*`, `172.16-31.*`, `192.168.*`), `169.254.*` |
+| dev        | `dev.example.com`, `api.development.example.io`                                                                     |
+| stage      | `stage.example.com`, `app.staging.example.io`                                                                       |
+| production | `www.example.com`, `prod.example.com`                                                                               |
+| unknown    | 그 외 (`example.com`, `myapp.dev`, `*.vercel.app` 등)                                                               |
+
+`detectEnvironment(hostname?)`로 직접 판별할 수도 있습니다.
+
+## 런타임 스위치
+
+배포된 화면에서 내 브라우저에만 로그를 켜는 방법입니다. 다른 사용자에게는 영향이 없습니다.
+
+```text
+https://example.com/?develog=API:*        # 이 페이지 로드에서만
+https://example.com/?develog              # 값 없이 쓰면 전부(*)
 ```
 
-## 환경 감지
-
-`develog`는 `window.location.hostname`을 기반으로 자동으로 환경을 감지합니다.
-
-### 기본 환경 패턴
-
-| 환경           | hostname 패턴                              | 예시                                    |
-| -------------- | ------------------------------------------ | --------------------------------------- |
-| **local**      | `localhost`, `127.0.0.1`, `0.0.0.0`, `::1` | `localhost:3000`                        |
-| **dev**        | `.dev.`, `.development.` 포함              | `dev.example.com`, `app.development.io` |
-| **stage**      | `.stage.`, `.staging.` 포함                | `staging.example.com`, `app.stage.io`   |
-| **production** | `.www.`, `.prod.`, `.production.` 포함     | `www.example.com`, `prod.app.io`        |
-| **unknown**    | 매칭되지 않는 경우                         | `random.domain.com`                     |
-
-### 기본 활성화 환경
-
-기본적으로 `local`, `dev`, `stage` 환경에서만 로그가 출력됩니다.
-
-```typescript
-// local, dev, stage에서만 출력됨
-develog.log('이 로그는 개발 환경에서만 보입니다');
-
-// 환경 확인
-console.log(develog.getEnvironment()); // 'local' | 'dev' | 'stage' | 'production' | 'unknown'
-console.log(develog.isLoggingEnabled()); // true | false
+```js
+localStorage.develog = 'API:*,-API:Noisy'; // 새로고침 후 계속 유지
+localStorage.removeItem('develog'); // 끄기
 ```
 
-### 커스텀 환경 패턴
+브라우저에서는 URL 쿼리가 localStorage보다 우선합니다. 브라우저 밖(SSR, 테스트)에서는 환경 변수
+`DEVELOG`를 읽습니다. 키 이름은 `runtimeSwitch` 옵션으로 바꾸거나(`'myapp:log'` → 환경 변수
+`MYAPP_LOG`), `false`로 스위치 자체를 끌 수 있습니다.
 
-```typescript
-const logger = new Develog({
-  customHostnamePatterns: {
-    dev: /^(dev|test|qa)\./,
-    stage: /^(stage|uat|preprod)\./,
-    production: /^(www|api|app)\./,
-  },
-});
+## 필터
+
+`debug` 패키지와 같은 문법입니다.
+
+| 패턴              | 의미                                        |
+| ----------------- | ------------------------------------------- |
+| `API`             | `API`만                                     |
+| `API:*`           | `API`와 그 아래 전부 (`API:User:Auth` 포함) |
+| `*:Auth`          | 마지막이 `Auth`인 모든 네임스페이스         |
+| `API:*,-API:Poll` | `API` 아래 전부, 단 `API:Poll` 제외         |
+| `-DB:*`           | `DB`와 그 아래를 뺀 전부                    |
+
+쉼표나 공백으로 구분하고, `-`로 시작하는 제외 패턴이 포함보다 우선합니다. 루트 로거는 필터 대상이
+아닙니다.
+
+```ts
+const logger = createLogger({ enabled: true, filter: 'API:*,-API:Poll' });
 ```
 
-### 환경 강제 설정
+## 레벨
 
-```typescript
-// 실제 hostname과 관계없이 특정 환경으로 강제 설정
-const logger = new Develog({
-  forceEnvironment: 'production',
-});
+```ts
+const logger = createLogger({ enabled: true, level: 'warn' }); // warn, error, assert만
 ```
 
-## 네임스페이스
+| level    | 출력되는 메서드            |
+| -------- | -------------------------- |
+| `debug`  | 전부 (기본값)              |
+| `info`   | `debug`, `trace`를 뺀 전부 |
+| `warn`   | `warn`, `error`, `assert`  |
+| `error`  | `error`, `assert`          |
+| `silent` | 없음                       |
 
-모듈이나 기능별로 로그를 분리하고 필터링할 수 있습니다.
+## 타임스탬프와 색
 
-### 기본 네임스페이스
-
-```typescript
-import { develog } from 'develog';
-
-// 네임스페이스별 로거 생성
-const apiLogger = develog.namespace('API');
-const dbLogger = develog.namespace('DB');
-const cacheLogger = develog.namespace('Cache');
-
-apiLogger.log('API 요청 시작');
-// 출력: [develog]:API API 요청 시작
-
-dbLogger.info('데이터베이스 쿼리 실행');
-// 출력: [develog]:DB 데이터베이스 쿼리 실행
-
-cacheLogger.debug('캐시 조회');
-// 출력: [develog]:Cache 캐시 조회
+```ts
+createLogger({ enabled: true, timestamp: true }); // [develog] 09:05:07.042 ...
+createLogger({ enabled: true, timestamp: 'iso' }); // [develog] 2026-12-01T00:05:07.042Z ...
+createLogger({ enabled: true, timestamp: (d) => d.toLocaleTimeString() });
 ```
 
-### 계층적 네임스페이스
-
-```typescript
-const apiLogger = develog.namespace('API');
-const userApiLogger = apiLogger.namespace('User');
-const authLogger = userApiLogger.namespace('Auth');
-
-authLogger.log('사용자 인증 완료');
-// 출력: [develog]:API:User:Auth 사용자 인증 완료
-```
-
-### 네임스페이스 필터링
-
-특정 네임스페이스만 활성화할 수 있습니다.
-
-```typescript
-// API 네임스페이스만 활성화
-const logger = new Develog({
-  enabledNamespaces: ['API'],
-});
-
-const apiLogger = logger.namespace('API');
-const dbLogger = logger.namespace('DB');
-
-apiLogger.log('이 로그는 출력됨'); // 출력됨
-dbLogger.log('이 로그는 숨겨짐'); // 출력 안됨
-```
-
-### 와일드카드 패턴
-
-```typescript
-// API로 시작하는 모든 네임스페이스 활성화
-const logger = new Develog({
-  enabledNamespaces: ['API:*'],
-});
-
-const apiLogger = logger.namespace('API');
-const userApiLogger = apiLogger.namespace('User');
-const productApiLogger = apiLogger.namespace('Product');
-const dbLogger = logger.namespace('DB');
-
-apiLogger.log('출력됨'); // 출력됨
-userApiLogger.log('출력됨'); // 출력됨 (API:User)
-productApiLogger.log('출력됨'); // 출력됨 (API:Product)
-dbLogger.log('숨겨짐'); // 출력 안됨
-```
-
-### 모든 네임스페이스 활성화
-
-```typescript
-const logger = new Develog({
-  enabledNamespaces: ['*'], // 모든 네임스페이스 활성화
-});
-```
-
-## 타임스탬프
-
-로그에 타임스탬프를 추가할 수 있습니다.
-
-```typescript
-const logger = new Develog({
-  showTimestamp: true,
-  timestampFormat: 'time', // 'time' | 'datetime' | 'iso' | 'ms'
-});
-
-logger.log('타임스탬프 포함 로그');
-```
-
-### 타임스탬프 포맷
-
-| 포맷       | 형식                    | 예시                                          |
-| ---------- | ----------------------- | --------------------------------------------- |
-| `time`     | `HH:MM:SS`              | `[develog] [15:30:45] 메시지`                 |
-| `datetime` | `YYYY-MM-DD HH:MM:SS`   | `[develog] [2025-12-27 15:30:45] 메시지`      |
-| `iso`      | ISO 8601                | `[develog] [2025-12-27T15:30:45.123Z] 메시지` |
-| `ms`       | Unix timestamp (밀리초) | `[develog] [1735308645123] 메시지`            |
-
-### 타임스탬프 유틸리티
-
-```typescript
-import { formatTimestamp } from 'develog';
-
-const timestamp = formatTimestamp('datetime');
-console.log(timestamp); // '2025-12-27 15:30:45'
-```
-
-## 고급 기능
-
-### 그룹 로깅
-
-```typescript
-develog.group('사용자 정보');
-develog.log('이름: 홍길동');
-develog.log('이메일: hong@example.com');
-develog.log('역할: 개발자');
-develog.groupEnd();
-
-// 접힌 상태로 시작
-develog.groupCollapsed('API 요청 상세');
-develog.log('URL: https://api.example.com/users');
-develog.log('Method: GET');
-develog.groupEnd();
-```
-
-### 테이블 출력
-
-```typescript
-const users = [
-  { id: 1, name: '김철수', role: 'Admin' },
-  { id: 2, name: '이영희', role: 'User' },
-  { id: 3, name: '박민수', role: 'User' },
-];
-
-develog.table(users);
-```
-
-### 시간 측정
-
-```typescript
-develog.time('API 호출');
-
-// 비동기 작업
-await fetch('https://api.example.com/data');
-
-develog.timeEnd('API 호출');
-// 출력: [develog] API 호출: 245.23ms
-```
-
-### 카운터
-
-```typescript
-develog.count('클릭 이벤트');
-develog.count('클릭 이벤트');
-develog.count('클릭 이벤트');
-// 출력: [develog] 클릭 이벤트: 3
-
-develog.countReset('클릭 이벤트'); // 카운터 초기화
-```
-
-### 콘솔 지우기
-
-```typescript
-develog.clear();
-```
-
-## API 레퍼런스
-
-### Develog 클래스
-
-#### 생성자
-
-```typescript
-new Develog(options?: LoggerOptions)
-```
-
-#### 메서드
-
-| 메서드                   | 설명                   |
-| ------------------------ | ---------------------- |
-| `log(...args)`           | 일반 로그 출력         |
-| `info(...args)`          | 정보 로그 출력         |
-| `warn(...args)`          | 경고 로그 출력         |
-| `error(...args)`         | 에러 로그 출력         |
-| `debug(...args)`         | 디버그 로그 출력       |
-| `group(label?)`          | 그룹 시작              |
-| `groupCollapsed(label?)` | 접힌 그룹 시작         |
-| `groupEnd()`             | 그룹 종료              |
-| `table(data)`            | 테이블 형식 출력       |
-| `time(label)`            | 시간 측정 시작         |
-| `timeEnd(label)`         | 시간 측정 종료 및 출력 |
-| `count(label?)`          | 실행 횟수 카운트       |
-| `countReset(label?)`     | 카운트 초기화          |
-| `clear()`                | 콘솔 지우기            |
-| `namespace(name)`        | 네임스페이스 로거 생성 |
-| `getEnvironment()`       | 현재 환경 반환         |
-| `isLoggingEnabled()`     | 로깅 활성화 여부 반환  |
-
-### LoggerOptions
-
-```typescript
-interface LoggerOptions {
-  // 로깅이 활성화될 환경 목록
-  enabledEnvironments?: Environment[]; // 기본값: ['local', 'dev', 'stage']
-
-  // 환경 감지에 사용할 커스텀 hostname 패턴
-  customHostnamePatterns?: {
-    [key in Environment]?: RegExp;
-  };
-
-  // 로그 출력 앞에 붙을 prefix
-  prefix?: string; // 기본값: '[develog]'
-
-  // 강제로 환경을 설정 (자동 감지 무시)
-  forceEnvironment?: Environment;
-
-  // 타임스탬프 표시 여부
-  showTimestamp?: boolean; // 기본값: false
-
-  // 타임스탬프 포맷
-  timestampFormat?: TimestampFormat; // 기본값: 'time'
-
-  // 활성화할 네임스페이스 목록
-  enabledNamespaces?: string[]; // 기본값: undefined (모두 활성화)
-}
-```
-
-### 타입 정의
-
-```typescript
-type Environment = 'local' | 'dev' | 'stage' | 'production' | 'unknown';
-type TimestampFormat = 'time' | 'datetime' | 'iso' | 'ms';
-type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
-```
-
-### 유틸리티 함수
-
-```typescript
-// 환경 감지
-function detectEnvironment(customPatterns?: Partial<Record<Environment, RegExp>>): Environment;
-
-// 타임스탬프 포맷팅
-function formatTimestamp(format?: TimestampFormat): string;
-```
-
-## 사용 예제
-
-### React 애플리케이션
-
-```typescript
-// logger.ts
-import { Develog } from 'develog';
-
-export const logger = new Develog({
-  prefix: '[MyReactApp]',
-  showTimestamp: true,
-  timestampFormat: 'time',
-  enabledNamespaces: ['*'],
-});
-
-export const apiLogger = logger.namespace('API');
-export const storeLogger = logger.namespace('Store');
-export const uiLogger = logger.namespace('UI');
-```
-
-```typescript
-// components/UserList.tsx
-import { apiLogger, uiLogger } from './logger';
-
-function UserList() {
-  useEffect(() => {
-    const fetchUsers = async () => {
-      apiLogger.log('사용자 목록 요청 시작');
-
-      try {
-        const response = await fetch('/api/users');
-        const users = await response.json();
-
-        apiLogger.info('사용자 목록 로드 완료', users);
-        uiLogger.log('UI 렌더링 시작');
-      } catch (error) {
-        apiLogger.error('사용자 목록 로드 실패', error);
-      }
-    };
-
-    fetchUsers();
-  }, []);
-
-  return <div>...</div>;
-}
-```
-
-### Next.js 애플리케이션
-
-```typescript
-// lib/logger.ts
-import { Develog } from 'develog';
-
-// 클라이언트 사이드에서만 동작
-export const logger =
-  typeof window !== 'undefined'
-    ? new Develog({
-        prefix: '[NextApp]',
-        showTimestamp: true,
-      })
-    : null;
-
-// 안전한 로깅 헬퍼
-export const safeLog = (...args: any[]) => {
-  logger?.log(...args);
-};
-```
-
-### Vue 애플리케이션
-
-```typescript
-// plugins/logger.ts
-import { Develog } from 'develog';
-
-const logger = new Develog({
-  prefix: '[VueApp]',
-  enabledEnvironments: ['local', 'dev'],
-});
-
-export default {
-  install(app: App) {
-    app.config.globalProperties.$logger = logger;
-  },
-};
-```
-
-```vue
-<script setup>
-import { getCurrentInstance } from 'vue';
-
-const instance = getCurrentInstance();
-const logger = instance?.appContext.config.globalProperties.$logger;
-
-logger.log('컴포넌트 마운트됨');
-</script>
-```
-
-### API 클라이언트
-
-```typescript
-import { Develog } from 'develog';
-
-class ApiClient {
-  private logger = new Develog({
-    prefix: '[API]',
-    showTimestamp: true,
-    timestampFormat: 'time',
-  });
-
-  async request(url: string, options?: RequestInit) {
-    const requestId = Math.random().toString(36).substr(2, 9);
-
-    this.logger.group(`Request ${requestId}`);
-    this.logger.log('URL:', url);
-    this.logger.log('Options:', options);
-
-    this.logger.time(`Request ${requestId}`);
-
-    try {
-      const response = await fetch(url, options);
-      const data = await response.json();
-
-      this.logger.timeEnd(`Request ${requestId}`);
-      this.logger.info('Response:', data);
-      this.logger.groupEnd();
-
-      return data;
-    } catch (error) {
-      this.logger.error('Request failed:', error);
-      this.logger.groupEnd();
-      throw error;
-    }
-  }
-}
-```
+브라우저에서는 태그를 배지로 그립니다. 네임스페이스 이름으로 정해지는 배경색 위에 흰 글씨를 얹고, 모든 배경색이 흰 글씨와 4.5:1 이상 대비를 가지므로 밝은·어두운 devtools 테마 어디서나 읽힙니다. `color: false`로 끕니다.
+
+`time`/`count` 계열의 라벨에는 타임스탬프가 들어가지 않으므로 `time('x')`와 `timeEnd('x')`가 항상
+짝이 맞습니다. 라벨을 생략하면 네임스페이스별 `default` 라벨을 씁니다.
+
+## API
+
+### `createLogger(options?)`
+
+| 옵션            | 타입                                                 | 기본값            |
+| --------------- | ---------------------------------------------------- | ----------------- |
+| `enabled`       | `boolean \| () => boolean`                           | hostname 추측     |
+| `filter`        | `string`                                             | 전부 통과         |
+| `level`         | `'debug' \| 'info' \| 'warn' \| 'error' \| 'silent'` | `'debug'`         |
+| `prefix`        | `string`                                             | `'develog'`       |
+| `timestamp`     | `boolean \| 'time' \| 'iso' \| (date) => string`     | `false`           |
+| `color`         | `boolean`                                            | 브라우저면 `true` |
+| `runtimeSwitch` | `string \| false`                                    | `'develog'`       |
+
+### `Logger`
+
+| 멤버                                            | 설명                                   |
+| ----------------------------------------------- | -------------------------------------- |
+| `name`                                          | 네임스페이스 전체 이름 (루트는 `''`)   |
+| `enabled`                                       | 이 로거가 무언가를 출력할 수 있는지    |
+| `namespace(name)`                               | 하위 로거. 같은 이름이면 같은 인스턴스 |
+| `log` `info` `warn` `error` `debug` `trace`     | console과 같음                         |
+| `group` `groupCollapsed` `groupEnd`             | console과 같음                         |
+| `table(data, columns?)`                         | 태그 한 줄 뒤에 표                     |
+| `time` `timeLog` `timeEnd` `count` `countReset` | 라벨은 `[develog:NS] label`            |
+| `assert(condition, ...data)`                    | console과 같음                         |
+
+### `detectEnvironment(hostname?)`
+
+`'local' | 'dev' | 'stage' | 'production' | 'unknown'`을 돌려줍니다. 인자를 생략하면
+`location.hostname`을 씁니다.
 
 ## 자주 묻는 질문
 
-### Q: 프로덕션 환경에서 완전히 비활성화되나요?
+**프로덕션 번들에서 완전히 빠지나요?** 쓰지 않으면 tree-shaking으로 빠집니다. 쓰는 경우에는 런타임
+스위치를 위해 코드가 남고, 꺼진 메서드는 아무 일도 하지 않는 함수입니다. 단 인자 식은 평가되므로
+무거운 계산은 `if (logger.enabled)`로 감싸세요.
 
-A: 네! 프로덕션 환경에서는 로깅 메서드가 아무 동작도 하지 않으므로, 성능에 영향을 주지 않습니다.
+**SSR에서 써도 되나요?** 됩니다. 브라우저 밖에서는 기본으로 꺼지고, `enabled: true`나 `DEVELOG`
+환경 변수로 켭니다.
 
-### Q: SSR 환경에서 사용할 수 있나요?
+**구조 분해해도 되나요?** `const { log } = logger`도 동작하지만, 꺼내는 시점의 타임스탬프가 고정됩니다.
 
-A: 브라우저 환경에서만 동작하도록 설계되었습니다. `window` 객체가 없는 경우 자동으로 `unknown` 환경으로 감지됩니다.
+## 라이선스
 
-### Q: 기존 로그를 develog로 마이그레이션하려면?
-
-A: 기존 `console.log`를 `develog.log`로 교체하면 됩니다. API가 표준 console과 호환됩니다.
-
-### Q: Tree-shaking이 지원되나요?
-
-A: 네! ESM 번들을 사용하며 Tree-shaking을 지원합니다.
-
-### Q: TypeScript 지원은?
-
-A: 완벽히 지원합니다. 모든 타입 정의가 포함되어 있습니다.
-
-## 기여하기
-
-버그 리포트, 기능 제안, Pull Request를 환영합니다!
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'feat: Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 라이센스
-
-MIT License - 자세한 내용은 [LICENSE](../LICENSE) 파일을 참조하세요.
-
-## 링크
-
-- [GitHub Repository](https://github.com/junjuny0227/develog)
-- [npm Package](https://www.npmjs.com/package/develog)
-- [Issues](https://github.com/junjuny0227/develog/issues)
-
-## 개발자
-
-**junjuny** - [@junjuny0227](https://github.com/junjuny0227)
-
----
-
-<p align="center">
-  Made with love by junjuny
-</p>
+MIT

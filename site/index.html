@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0E1116" />
+    <title>develog — logs for you, silence for your users</title>
+    <meta
+      name="description"
+      content="A tiny browser logger for development. Keeps the devtools call site, filters by namespace and level, stays silent in production, and turns on from the address bar when you need it."
+    />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="develog home">
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 7l5 5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M12 17h7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+          </svg>
+          develog
+        </a>
+        <nav class="nav" aria-label="Primary">
+          <a href="#demo">Demo</a>
+          <a href="#usage">Usage</a>
+          <a href="#filters">Filters</a>
+          <a href="https://github.com/junjuny0227/Develog">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="kicker">Development-only browser logger</p>
+          <h1 id="hero-title">Logs for you. Silence for your&nbsp;users.</h1>
+          <p class="lede">
+            develog tags every line with its namespace, keeps the devtools link to the line that
+            logged it, and stays quiet in production. When something breaks on a deployed page, turn
+            it on from the address bar, in your browser only.
+          </p>
+          <div class="install">
+            <code id="install-cmd">pnpm add develog</code>
+            <button class="copy" type="button" data-copy="install-cmd">Copy</button>
+          </div>
+          <ul class="facts" aria-label="Package facts">
+            <li>Zero dependencies</li>
+            <li>About 2&nbsp;kB gzipped</li>
+            <li>ESM + CommonJS</li>
+            <li>TypeScript types</li>
+          </ul>
+        </div>
+
+        <section id="demo" class="demo" aria-labelledby="demo-title">
+          <div class="demo-head">
+            <h2 id="demo-title">Live demo</h2>
+            <span class="demo-note">Real develog output. Change a control to replay.</span>
+          </div>
+          <form id="demo-form" class="controls">
+            <label class="field field-filter">
+              <span>filter</span>
+              <input
+                id="filter"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="API:*,-API:Poll"
+              />
+            </label>
+            <label class="field">
+              <span>level</span>
+              <select id="level"></select>
+            </label>
+            <label class="toggle">
+              <input id="timestamp" type="checkbox" />
+              <span>timestamp</span>
+            </label>
+          </form>
+          <ul class="chips" id="chips" aria-label="Namespaces that print with this filter"></ul>
+          <div class="console" role="log" aria-label="Console output">
+            <div class="console-head">
+              <span>Console</span>
+              <span class="console-actions">
+                <button type="button" class="ghost" id="clear">Clear</button>
+                <button type="button" class="ghost" id="run">Run again</button>
+              </span>
+            </div>
+            <div class="console-lines" id="console-lines"></div>
+          </div>
+          <p class="demo-foot">
+            The same lines go to this tab's real console. Open devtools: log, info, warn, error, and
+            group lines link to <code>main.ts</code>, not to develog.
+          </p>
+        </section>
+      </section>
+
+      <section class="band" aria-labelledby="why-title">
+        <div class="wrap">
+          <h2 id="why-title" class="section-title">A logger that gets out of the way</h2>
+          <div class="cases">
+            <article class="case">
+              <h3>Your line, not ours</h3>
+              <p>
+                Methods hand back <code>console.log</code> bound to the tag, so nothing sits between
+                your code and the console. The link next to each line opens the line that logged it.
+              </p>
+            </article>
+            <article class="case">
+              <h3>Only what you need</h3>
+              <p>
+                Split logs by namespace, keep the ones you care about with <code>debug</code>-style
+                patterns, and raise the level when the noise gets loud.
+              </p>
+            </article>
+            <article class="case">
+              <h3>On in production, for one person</h3>
+              <p>
+                Production builds stay silent. Add <code>?develog=API:*</code> to the URL or set
+                <code>localStorage.develog</code>, and only your browser starts logging.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="usage" class="wrap usage" aria-labelledby="usage-title">
+        <h2 id="usage-title" class="section-title">Set up in one file</h2>
+        <div class="steps">
+          <div class="step">
+            <p class="step-label"><span>1</span> Create a logger and namespaces</p>
+            <pre class="code" id="setup-code"></pre>
+          </div>
+          <div class="step">
+            <p class="step-label"><span>2</span> Decide when it logs</p>
+            <div class="tabs" role="tablist" aria-label="Environment">
+              <button type="button" role="tab" data-tab="vite">Vite</button>
+              <button type="button" role="tab" data-tab="next">Next.js</button>
+              <button type="button" role="tab" data-tab="node">Node</button>
+              <button type="button" role="tab" data-tab="production">Production</button>
+            </div>
+            <pre class="code" id="enable-code" role="tabpanel" tabindex="0"></pre>
+          </div>
+        </div>
+        <p class="note">
+          Leave <code>enabled</code> out and develog guesses from the hostname: on for
+          <code>localhost</code>, private IPs, <code>dev.*</code> and <code>stage.*</code>; off
+          everywhere else.
+        </p>
+      </section>
+
+      <section id="filters" class="band" aria-labelledby="filters-title">
+        <div class="wrap">
+          <h2 id="filters-title" class="section-title">Filter patterns</h2>
+          <p class="section-lede">
+            The same syntax works in the <code>filter</code> option, the URL, and
+            <code>localStorage</code>. Exclusions win. Pick a pattern to try it in the demo.
+          </p>
+          <table class="filters">
+            <thead>
+              <tr>
+                <th scope="col">Pattern</th>
+                <th scope="col">Prints</th>
+              </tr>
+            </thead>
+            <tbody id="filter-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <span>MIT · Built by <a href="https://github.com/junjuny0227">junjuny0227</a></span>
+        <span>
+          <a href="https://github.com/junjuny0227/Develog">Source</a> ·
+          <a href="https://github.com/junjuny0227/Develog/blob/main/docs/migration-2.0.md"
+            >Migrating from 1.x</a
+          >
+          ·
+          <a href="https://www.npmjs.com/package/develog">npm</a>
+        </span>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

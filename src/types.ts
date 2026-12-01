@@ -1,74 +1,80 @@
 /**
- * 실행 환경을 나타내는 타입
+ * 실행 환경. hostname만으로 추측한 값이므로 `enabled` 옵션이 없을 때의 fallback으로만 쓴다.
  */
 export type Environment = 'local' | 'dev' | 'stage' | 'production' | 'unknown';
 
 /**
- * 타임스탬프 포맷 타입
+ * 출력 레벨 임계값. 이 레벨보다 낮은 메서드는 아무것도 출력하지 않는다.
+ * - `debug`: `debug`, `trace`
+ * - `info`: `log`, `info`, `table`, `group*`, `time*`, `count*`
+ * - `warn`: `warn`
+ * - `error`: `error`, `assert`
+ * - `silent`: 전부 끔
  */
-export type TimestampFormat = 'time' | 'datetime' | 'iso' | 'ms';
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'silent';
 
 /**
- * Logger 설정 옵션
+ * 타임스탬프 형식.
+ * - `time`: 로컬 시각 `HH:MM:SS.mmm`
+ * - `iso`: ISO 8601 (UTC)
+ * - 함수: 직접 만든 문자열
  */
+export type TimestampFormat = 'time' | 'iso' | ((date: Date) => string);
+
+/** `createLogger` 옵션 */
 export interface LoggerOptions {
   /**
-   * 로깅이 활성화될 환경 목록
-   * @default ['local', 'dev', 'stage']
+   * 출력 여부. 번들러가 주는 값(`import.meta.env.DEV` 등)을 넘기는 것을 권장한다.
+   * 생략하면 브라우저에서는 hostname이 local/dev/stage일 때 켜지고, 브라우저 밖에서는 꺼진다.
+   * 런타임 스위치가 설정되어 있으면 이 값보다 스위치가 우선한다.
    */
-  enabledEnvironments?: Environment[];
-
+  enabled?: boolean | (() => boolean);
   /**
-   * 환경 감지에 사용할 커스텀 hostname 패턴
+   * 네임스페이스 필터. `debug` 패키지와 같은 문법이다: `'API:*,-API:Noisy'`.
+   * 루트 로거에는 적용되지 않는다. 런타임 스위치 값이 있으면 그 값으로 대체된다.
    */
-  customHostnamePatterns?: {
-    [key in Environment]?: RegExp;
-  };
-
-  /**
-   * 로그 출력 앞에 붙을 prefix
-   * @default '[develog]'
-   */
+  filter?: string;
+  /** 출력 레벨 임계값. @default 'debug' */
+  level?: LogLevel;
+  /** 태그에 쓸 이름. `[develog:API]`처럼 출력된다. @default 'develog' */
   prefix?: string;
-
+  /** 타임스탬프. `true`는 `'time'`과 같다. @default false */
+  timestamp?: boolean | TimestampFormat;
+  /** `%c`로 태그를 네임스페이스별 색 배지로 그릴지 여부. @default 브라우저(document 존재)면 true */
+  color?: boolean;
   /**
-   * 강제로 환경을 설정 (자동 감지 무시)
+   * 런타임 스위치 키. URL `?<key>=` > `localStorage[<key>]`(브라우저), `process.env[<KEY>]`(그 외)를 읽고,
+   * 값이 있으면 로거를 켜고 그 값을 필터로 쓴다. `false`면 스위치를 읽지 않는다.
+   * @default 'develog'
    */
-  forceEnvironment?: Environment;
-
-  /**
-   * 타임스탬프 표시 여부
-   * @default false
-   */
-  showTimestamp?: boolean;
-
-  /**
-   * 타임스탬프 포맷
-   * - 'time': HH:MM:SS
-   * - 'datetime': YYYY-MM-DD HH:MM:SS
-   * - 'iso': ISO 8601 형식
-   * - 'ms': Unix timestamp (밀리초)
-   * @default 'time'
-   */
-  timestampFormat?: TimestampFormat;
-
-  /**
-   * 활성화할 네임스페이스 목록
-   * - 문자열 배열: 정확한 매칭 ['API', 'DB']
-   * - 와일드카드 지원: ['API:*', 'DB']
-   * - '*'는 모든 네임스페이스 활성화
-   * @default undefined (모든 네임스페이스 활성화)
-   */
-  enabledNamespaces?: string[];
-
-  /**
-   * 내부 전용: 현재 네임스페이스 이름
-   * @internal
-   */
-  _namespaceName?: string;
+  runtimeSwitch?: string | false;
 }
 
-/**
- * 로그 레벨
- */
-export type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
+/** console 출력 메서드 시그니처 */
+export type LogMethod = (...data: unknown[]) => void;
+
+/** 로거 */
+export interface Logger {
+  /** 네임스페이스 전체 이름. 루트는 `''`, 자식은 `'API:User'` */
+  readonly name: string;
+  /** 이 로거가 무언가를 출력할 수 있는지 (활성 상태이고, 필터를 통과하고, 레벨이 silent가 아님) */
+  readonly enabled: boolean;
+  /** 하위 네임스페이스 로거. 같은 이름이면 같은 인스턴스를 돌려준다. */
+  namespace(name: string): Logger;
+  readonly log: LogMethod;
+  readonly info: LogMethod;
+  readonly warn: LogMethod;
+  readonly error: LogMethod;
+  readonly debug: LogMethod;
+  readonly trace: LogMethod;
+  readonly group: LogMethod;
+  readonly groupCollapsed: LogMethod;
+  readonly groupEnd: () => void;
+  table(data: unknown, columns?: readonly string[]): void;
+  time(label?: string): void;
+  timeLog(label?: string, ...data: unknown[]): void;
+  timeEnd(label?: string): void;
+  count(label?: string): void;
+  countReset(label?: string): void;
+  assert(condition: unknown, ...data: unknown[]): void;
+}

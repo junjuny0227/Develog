@@ -1,36 +1,19 @@
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
+# Dependencies
+node_modules
 
-# testing
-/coverage
+# Local env files
+.env
+.env.*
 
-# production
-/build
-/dist
-/lib
-/out
+# Testing
+coverage
 
-# typescript
-*.tsbuildinfo
-*.d.ts
-!src/**/*.d.ts
+# Build outputs
+dist
 
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
+# Debug
 *.log
 
-# env files (can opt-in for committing if needed)
-.env*
-
-# IDEs
-.vscode/
-.idea/
+# Misc
+.DS_Store
+*.pem

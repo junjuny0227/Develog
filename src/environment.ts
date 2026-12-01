@@ -1,52 +1,29 @@
 import type { Environment } from './types';
 
-/**
- * 기본 hostname 패턴 정의
- */
-const DEFAULT_HOSTNAME_PATTERNS: Record<Environment, RegExp> = {
-  local: /^(localhost|127\.0\.0\.1|0\.0\.0\.0|::1|\[::1\])/,
-  dev: /(^|\.)(dev|development)\./,
-  stage: /(^|\.)(stage|staging)\./,
-  production: /(^|\.)(prod|production|www)\./,
-  unknown: /.*/,
-};
+const LOCAL_NAMES = new Set(['localhost', '0.0.0.0', '::1', '[::1]']);
+// 루프백, 사설망(RFC 1918), 링크 로컬 대역
+const LOCAL_IPV4 =
+  /^(?:127\.\d{1,3}|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168|169\.254)\.\d{1,3}\.\d{1,3}$/;
+// 마지막 label(TLD)은 제외한다: `myapp.dev`는 dev 환경이 아니다.
+const DEV_LABEL = /(?:^|\.)(?:dev|development)\./;
+const STAGE_LABEL = /(?:^|\.)(?:stage|staging)\./;
+const PRODUCTION_LABEL = /(?:^|\.)(?:www|prod|production)\./;
 
 /**
- * 현재 브라우저의 hostname 또는 IP를 기반으로 실행 환경을 감지
- * @param customPatterns - 커스텀 hostname 패턴
- * @returns 감지된 환경
+ * hostname으로 실행 환경을 추측한다.
+ * @param hostname - 생략하면 `location.hostname`을 쓴다. 둘 다 없으면 `'unknown'`.
  */
-export function detectEnvironment(
-  customPatterns?: Partial<Record<Environment, RegExp>>,
-): Environment {
-  // 브라우저 환경이 아닌 경우
-  if (typeof window === 'undefined' || !window.location) {
-    return 'unknown';
-  }
+export function detectEnvironment(hostname?: string): Environment {
+  const raw = hostname ?? globalThis.location?.hostname;
+  if (!raw) return 'unknown';
 
-  const hostname = window.location.hostname;
-  const patterns = { ...DEFAULT_HOSTNAME_PATTERNS, ...customPatterns };
-
-  // local 환경 체크 (최우선)
-  if (patterns.local.test(hostname)) {
+  const host = raw.toLowerCase().replace(/\.$/, '');
+  if (LOCAL_NAMES.has(host) || host.endsWith('.localhost') || host.endsWith('.local')) {
     return 'local';
   }
-
-  // dev 환경 체크
-  if (patterns.dev.test(hostname)) {
-    return 'dev';
-  }
-
-  // stage 환경 체크
-  if (patterns.stage.test(hostname)) {
-    return 'stage';
-  }
-
-  // production 환경 체크
-  if (patterns.production.test(hostname)) {
-    return 'production';
-  }
-
-  // 매칭되지 않으면 unknown
+  if (LOCAL_IPV4.test(host)) return 'local';
+  if (DEV_LABEL.test(host)) return 'dev';
+  if (STAGE_LABEL.test(host)) return 'stage';
+  if (PRODUCTION_LABEL.test(host)) return 'production';
   return 'unknown';
 }

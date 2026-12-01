@@ -1,64 +1,46 @@
 # develog
 
-[![npm downloads](https://img.shields.io/npm/dt/develog.svg)](https://www.npmjs.com/package/develog)
-[![GitHub repo size](https://img.shields.io/github/repo-size/junjuny0227/develog.svg)](https://github.com/junjuny0227/develog)
 [![npm version](https://img.shields.io/npm/v/develog.svg)](https://www.npmjs.com/package/develog)
+[![npm downloads](https://img.shields.io/npm/dt/develog.svg)](https://www.npmjs.com/package/develog)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> A lightweight frontend logger that runs only in local/dev environments
+A tiny browser logger for development. It keeps the devtools call site, filters by namespace and
+level, stays silent in production, and can be switched on from the address bar when you need it.
 
-A smart logging library that automatically detects the environment based on the browser's hostname and outputs logs only in development environments.
+- **Call sites preserved**: devtools links each line to your code, not to the logger.
+- **Namespaces**: `[develog:API:User]` tags drawn as a colored badge per namespace, readable in light and dark devtools.
+- **Filters**: `debug`-style patterns (`API:*,-API:Noisy`) and a level threshold.
+- **Runtime switch**: `?develog=API:*` or `localStorage.develog` turns logging on in any build.
+- **Zero dependencies**, ESM and CommonJS, full TypeScript types.
 
-## Documentation
+## Install
 
-- [English Documentation](./docs/README.en.md)
-- [한국어 문서](./docs/README.ko.md)
-
-## Quick Start
-
-### Installation
-
-```bash
-# npm
-npm install develog
-
-# yarn
-yarn add develog
-
-# pnpm
+```sh
 pnpm add develog
 ```
 
-### Basic Usage
+## Usage
 
-```typescript
-import { develog } from 'develog';
+```ts
+import { createLogger } from 'develog';
 
-develog.log('This log appears only in development environments');
-develog.info('Info message');
-develog.warn('Warning message');
-develog.error('Error message');
+export const logger = createLogger({ enabled: import.meta.env.DEV });
+
+const api = logger.namespace('API');
+api.info('GET /users', response); // [develog:API] GET /users {...}
+api.namespace('Auth').warn('token expires soon'); // [develog:API:Auth] token expires soon
 ```
 
-## Features
+Need it on in a deployed build? Open the page with `?develog=API:*` or run
+`localStorage.develog = 'API:*'` in the console and reload.
 
-- **Automatic Environment Detection** - Based on hostname patterns
-- **Namespace Support** - Separate logs by module
-- **Timestamp Support** - 4 format options
-- **TypeScript Support** - Full type safety
-- **Zero Dependencies** - Lightweight package
-- **Production Safe** - Automatically disabled in production
+## Documentation
 
-## Links
-
-- [GitHub Repository](https://github.com/junjuny0227/develog)
-- [npm Package](https://www.npmjs.com/package/develog)
-- [Issues](https://github.com/junjuny0227/develog/issues)
+- [Introduction and live demo](https://junjuny0227.github.io/Develog/)
+- [English](./docs/README.en.md)
+- [한국어](./docs/README.ko.md)
+- [Migrating from 1.x](./docs/migration-2.0.md)
 
 ## License
 
-MIT License - See [LICENSE](LICENSE)
-
-## Author
-
-**junjuny** - [@junjuny0227](https://github.com/junjuny0227)
+MIT. See [LICENSE](./LICENSE).
