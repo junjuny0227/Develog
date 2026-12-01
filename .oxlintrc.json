@@ -26,7 +26,7 @@
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "import/no-cycle": "error",
-    "import/no-unassigned-import": "error"
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
   },
   "overrides": [
     {

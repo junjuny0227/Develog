@@ -12,7 +12,7 @@
     "logging",
     "namespace"
   ],
-  "homepage": "https://github.com/junjuny0227/develog#readme",
+  "homepage": "https://junjuny0227.github.io/Develog/",
   "bugs": {
     "url": "https://github.com/junjuny0227/develog/issues"
   },
@@ -52,8 +52,8 @@
     "changeset": "changeset",
     "changeset:version": "changeset version && pnpm format",
     "release:check": "node scripts/check-release-version.mjs",
-    "example": "vite example",
-    "example:build": "vite build example --outDir ../.example-dist --emptyOutDir"
+    "site": "vite site --base /Develog/",
+    "site:build": "vite build site --base /Develog/ --sourcemap"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "0.18.5",
