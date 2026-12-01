@@ -51,7 +51,9 @@
     "check": "pnpm format:check && pnpm build && pnpm lint && pnpm check-types && pnpm test",
     "changeset": "changeset",
     "changeset:version": "changeset version && pnpm format",
-    "release:check": "node scripts/check-release-version.mjs"
+    "release:check": "node scripts/check-release-version.mjs",
+    "example": "vite example",
+    "example:build": "vite build example --outDir ../.example-dist --emptyOutDir"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "0.18.5",
