@@ -53,6 +53,7 @@ pnpm run test src/__tests__/logger.test.ts
 
 ```typescript
 import { describe, it, expect } from 'vitest';
+
 import { Develog } from '../logger';
 import type { LoggerOptions } from '../types';
 ```

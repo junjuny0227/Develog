@@ -1,0 +1,6 @@
+{
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.formatOnSave": true,
+  "oxc.typeAware": true,
+  "typescript.experimental.useTsgo": true
+}

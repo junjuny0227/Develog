@@ -1,0 +1,7 @@
+# Single-package repo: this file only holds pnpm settings.
+allowBuilds:
+  tsdown: false
+
+permissions:
+  tsdown:
+    skills: false
